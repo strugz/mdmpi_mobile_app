@@ -104,9 +104,11 @@ class CollectionPendingDao {
     return maps.map((m) => PendingChange.fromJson(m)).toList();
   }
 
-  /// Add a pending change.
-  Future<int> addPendingChange(PendingChange change) async {
-    return await db.insert(
+  /// Add a pending change. Pass [executor] to write inside a caller's
+  /// transaction.
+  Future<int> addPendingChange(PendingChange change,
+      {DatabaseExecutor? executor}) async {
+    return await (executor ?? db).insert(
       'a_tblCollectionPending',
       change.toJson(),
       conflictAlgorithm: ConflictAlgorithm.replace,

@@ -2308,8 +2308,9 @@ class CollectionActivityController extends GetxController {
   }
 
   /// Save activity for an invoice item.
-  /// Updates UI optimistically and persists to repository.
-  Future<void> saveActivity({
+  /// Updates UI optimistically and persists to repository. Returns whether
+  /// it was saved; when not, the lists go back to how they were.
+  Future<bool> saveActivity({
     required String id,
     required String status,
     required String remarks,
@@ -2319,11 +2320,13 @@ class CollectionActivityController extends GetxController {
     String? checkDate,
     String? purposeOfVisit,
   }) async {
+    final activityBefore = activityItems.toList();
+    final bucketBefore = bucketItems.toList();
     try {
       final index = activityItems.indexWhere((e) => e.id == id);
       if (index == -1) {
         errorMessage.value = 'Item not found';
-        return;
+        return false;
       }
 
       final oldItem = activityItems[index];
@@ -2396,9 +2399,13 @@ class CollectionActivityController extends GetxController {
 
       logDebug(
           '[CollectionActivityController] Activity $id saved. Move to bucket: $isFullyPaid');
+      return true;
     } catch (e) {
       logDebug('[CollectionActivityController] saveActivity error: $e');
+      activityItems.assignAll(activityBefore);
+      bucketItems.assignAll(bucketBefore);
       errorMessage.value = 'Failed to save activity: $e';
+      return false;
     }
   }
 
@@ -2485,8 +2492,9 @@ class CollectionActivityController extends GetxController {
   }
 
   /// Save batch activity for multiple items.
-  /// Updates UI optimistically and persists to repository.
-  Future<void> saveBatchActivity({
+  /// Updates UI optimistically and persists to repository. Returns whether
+  /// it was saved; when not, the lists go back to how they were.
+  Future<bool> saveBatchActivity({
     required List<String> ids,
     required Map<String, String> statuses,
     required Map<String, String> remarks,
@@ -2497,6 +2505,8 @@ class CollectionActivityController extends GetxController {
     String? checkDate,
     String? purposeOfVisit,
   }) async {
+    final activityBefore = activityItems.toList();
+    final bucketBefore = bucketItems.toList();
     try {
       final selectedItems =
           activityItems.where((item) => ids.contains(item.id)).toList();
@@ -2580,9 +2590,13 @@ class CollectionActivityController extends GetxController {
       exitActivitySelectionMode();
       logDebug(
           '[CollectionActivityController] Batch activity saved for ${ids.length} items');
+      return true;
     } catch (e) {
       logDebug('[CollectionActivityController] saveBatchActivity error: $e');
+      activityItems.assignAll(activityBefore);
+      bucketItems.assignAll(bucketBefore);
       errorMessage.value = 'Failed to save batch activity: $e';
+      return false;
     }
   }
 

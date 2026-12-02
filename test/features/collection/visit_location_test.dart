@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:mdmpi_mobile_app/features/collection/helpers/visit_location.dart';
@@ -98,6 +100,19 @@ void main() {
     final loc = BVisitLocation(
         supported: true,
         serviceEnabled: () async => throw StateError('plugin'));
+    expect(await loc.fields(), {'LocationStatus': 'UNAVAILABLE'});
+  });
+
+  test('a permission dialog nobody answers does not hold up the save',
+      () async {
+    final unanswered = Completer<LocationPermission>();
+    final loc = BVisitLocation(
+      supported: true,
+      serviceEnabled: () async => true,
+      checkPermission: () async => LocationPermission.denied,
+      requestPermission: () => unanswered.future,
+      overallLimit: const Duration(milliseconds: 50),
+    );
     expect(await loc.fields(), {'LocationStatus': 'UNAVAILABLE'});
   });
 

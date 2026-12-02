@@ -100,6 +100,10 @@ class SyncManager extends GetxController {
     }
   }
 
+  /// Re-read the queue count after a change was queued elsewhere (in the
+  /// same transaction as the work it uploads).
+  Future<void> refreshPendingStatus() => _updatePendingStatus();
+
   /// Queue a pending change for later sync.
   Future<void> queueChange({
     required String operation,
