@@ -14,6 +14,7 @@ import 'package:mdmpi_mobile_app/base/utils/helpers/reveal_scroll.dart';
 import 'package:mdmpi_mobile_app/features/collection/presentation/widgets/bank_field.dart';
 import 'package:mdmpi_mobile_app/features/collection/helpers/collection_theme.dart';
 import 'package:mdmpi_mobile_app/common/widgets/form/b_amount_blur_pad.dart';
+import 'package:mdmpi_mobile_app/features/collection/presentation/widgets/collection_save_outcome.dart';
 
 /// Record a collection against one invoice.
 ///
@@ -194,31 +195,44 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
     final usingCheck = _payingByCheck;
     _saving = true;
 
-    // The SMS (Collected or Partial) goes out in the background from the
-    // SMS Outbox; the screen does not wait for it.
-    controller.saveActivity(
-      id: widget.item.id,
-      status: finalStatus.isEmpty ? 'Others' : finalStatus,
-      remarks: finalStatus.isEmpty ? 'Others' : finalStatus,
-      totalCollected: _enteredAmount,
-      // Off records no check details, the same as leaving them blank before.
-      bankName: usingCheck && bankNameController.text.trim().isNotEmpty
-          ? bankNameController.text.trim()
-          : null,
-      checkNumber: usingCheck && checkNumberController.text.trim().isNotEmpty
-          ? checkNumberController.text.trim()
-          : null,
-      checkDate: usingCheck && checkDateController.text.trim().isNotEmpty
-          ? checkDateController.text.trim()
-          : null,
-      purposeOfVisit:
-          selectedStatus == CollectionStatusColors.statusPreCollection
-              ? 'Pre-Collection'
-              : 'Collection',
-    );
+    // Read now: the fields are gone once the screen closes, and Retry saves
+    // exactly what was entered.
+    final invoiceId = widget.item.id;
+    final status = finalStatus.isEmpty ? 'Others' : finalStatus;
+    final amount = _enteredAmount;
+    String? checkField(TextEditingController c) =>
+        usingCheck && c.text.trim().isNotEmpty ? c.text.trim() : null;
+    // Off records no check details, the same as leaving them blank before.
+    final bankName = checkField(bankNameController);
+    final checkNumber = checkField(checkNumberController);
+    final checkDate = checkField(checkDateController);
+    final purpose = selectedStatus == CollectionStatusColors.statusPreCollection
+        ? 'Pre-Collection'
+        : 'Collection';
+    Future<bool> save() => controller.saveActivity(
+          id: invoiceId,
+          status: status,
+          remarks: status,
+          totalCollected: amount,
+          bankName: bankName,
+          checkNumber: checkNumber,
+          checkDate: checkDate,
+          purposeOfVisit: purpose,
+        );
 
+    // The SMS (Collected or Partial) goes out in the background from the
+    // SMS Outbox; the screen does not wait for it. It closes at once, and
+    // says Saved only once the collection is on the phone and queued for
+    // upload — never for one that was not.
+    final first = save();
     Get.back();
-    BLoaders.successSnackBar(title: 'Saved', message: 'Engagement updated');
+    await CollectionSaveOutcome.report(
+      first,
+      retry: save,
+      savedMessage: 'Engagement updated',
+      notSavedMessage: 'The engagement on #$invoiceId was not saved. '
+          'Tap Retry, or record it again.',
+    );
   }
 
   @override

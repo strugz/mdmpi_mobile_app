@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:mdmpi_mobile_app/features/collection/helpers/collection_outcome.dart';
+import 'package:mdmpi_mobile_app/base/utils/b_retry.dart';
 import 'package:mdmpi_mobile_app/base/utils/constants/api_environment.dart';
 import 'package:mdmpi_mobile_app/data/services/collection_sms_service.dart';
 import 'package:mdmpi_mobile_app/base/utils/helpers/network_manager.dart';
@@ -20,6 +21,7 @@ import 'package:mdmpi_mobile_app/data/local/dao/collection/collection_advance_da
 import 'package:mdmpi_mobile_app/data/local/dao/collection/collection_account_history_dao.dart';
 import 'package:mdmpi_mobile_app/data/local/dao/collection/collection_actual_dao.dart';
 import 'package:mdmpi_mobile_app/data/local/dao/collection/collection_engagement_dao.dart';
+import 'package:mdmpi_mobile_app/data/local/dao/collection/collection_save_dao.dart';
 import 'package:mdmpi_mobile_app/base/utils/formatters/formatters.dart';
 import 'package:mdmpi_mobile_app/base/utils/result.dart';
 import 'package:mdmpi_mobile_app/features/collection/dtos/collection_item_dto.dart';
@@ -360,7 +362,11 @@ class CollectionRepository extends GetxController {
     }
   }
 
-  /// Save activity for an item
+  /// Save activity for an item.
+  ///
+  /// The new balance, the archive row and the queued upload are written in
+  /// one transaction, after the location is in hand. Throws when they could
+  /// not be saved, [silent] or not: [silent] only drops the snackbars.
   Future<void> saveActivity({
     required String id,
     required String status,
@@ -416,12 +422,9 @@ class CollectionRepository extends GetxController {
         assignedAt: isFullyPaid ? '' : item.assignedAt,
       );
 
-      // Save to local DB
-      await dao.updateCollectionItem(updatedItem);
-
-      // And to the archive, which the refresh cannot touch. Same `now` as the
+      // The archive row, which the refresh cannot touch. Same `now` as the
       // queued change, so the two agree about when this happened.
-      await _archive(
+      final record = _engagementRecord(
         kind: 'INVOICE',
         engagedAt: now,
         itemId: id,
@@ -439,8 +442,8 @@ class CollectionRepository extends GetxController {
 
       // Notify the collection head (Android, over cellular — works offline).
       // SMS trigger 2, Saving Engagement: Collected or Partial only. Before
-      // the queue below, which waits up to seconds for a location fix the
-      // message does not need: the sending view comes up on the tap.
+      // the location fix below, which the message does not need: the sending
+      // view comes up on the tap.
       unawaited(_notifySms((sms) => sms.notifyEngagementSaved(
             clientName: item.client.name,
             poNumbers: [item.poNumber],
@@ -451,28 +454,40 @@ class CollectionRepository extends GetxController {
             checkDate: checkDate,
           )));
 
-      // Queue for end-of-day upload.
-      await _queueChange('SAVE_ACTIVITY', id, {
-        'EngagementDate': now,
-        'Status': status,
-        'Remarks': remarks,
-        'AmountCollected': newlyCollected,
-        'BankName': bankName,
-        'CheckNo': checkNumber,
-        'CheckDate': checkDate,
-        'PurposeOfVisit': purposeOfVisit,
-      });
+      // The location first, so nothing waits between the writes; then the
+      // invoice, the archive and the end-of-day upload, all or none.
+      final payload = _changePayload(
+          'SAVE_ACTIVITY',
+          id,
+          {
+            'EngagementDate': now,
+            'Status': status,
+            'Remarks': remarks,
+            'AmountCollected': newlyCollected,
+            'BankName': bankName,
+            'CheckNo': checkNumber,
+            'CheckDate': checkDate,
+            'PurposeOfVisit': purposeOfVisit,
+          },
+          location: await _visitFields());
+      await _commitInvoiceWork(
+        items: [updatedItem],
+        records: [if (record != null) record],
+        changes: [_pendingChange('SAVE_ACTIVITY', id, payload)],
+      );
 
       _showSuccess('Activity saved successfully', silent: silent);
       logDebug('CollectionRepository: Activity saved for $id');
     } catch (e) {
       logDebug('CollectionRepository.saveActivity error: $e');
       _showError('Failed to save activity', silent: silent);
-      if (!silent) rethrow;
+      rethrow;
     }
   }
 
-  /// Save batch activity for multiple items
+  /// Save batch activity for multiple items. Like [saveActivity]: every
+  /// invoice, archive row and queued upload in one transaction, or none;
+  /// throws when they could not be saved.
   Future<void> saveBatchActivity({
     required List<String> ids,
     required Map<String, String> statuses,
@@ -499,8 +514,8 @@ class CollectionRepository extends GetxController {
 
       // Gathered through the loop and committed once. The batch shares one
       // `now`, and the itemId differs per row, so the keys still differ.
+      final updatedItems = <CollectionItemModel>[];
       final archived = <CollectionEngagementRecord>[];
-      // Queued after the SMS goes out (see below).
       final queued = <(String, Map<String, dynamic>)>[];
 
       for (final id in ids) {
@@ -549,8 +564,7 @@ class CollectionRepository extends GetxController {
           history: [...item.history, historyEntry],
           assignedAt: isFullyPaid ? '' : item.assignedAt,
         );
-
-        await dao.updateCollectionItem(updatedItem);
+        updatedItems.add(updatedItem);
 
         final record = _engagementRecord(
           kind: 'INVOICE',
@@ -581,11 +595,9 @@ class CollectionRepository extends GetxController {
         }));
       }
 
-      await _archiveAll(archived);
-
       // SMS trigger 2, Saving Engagement: one message for the batch. Before
-      // the queue below, which waits for a location fix the message does not
-      // need: the sending view comes up on the tap.
+      // the location fix below, which the message does not need: the sending
+      // view comes up on the tap.
       if (batchCount > 0 && smsStatus != null) {
         final status = smsStatus;
         unawaited(_notifySms((sms) => sms.notifyEngagementSaved(
@@ -599,10 +611,18 @@ class CollectionRepository extends GetxController {
             )));
       }
 
-      // Queue for end-of-day upload, in list order.
-      for (final (id, fields) in queued) {
-        await _queueChange('BATCH_ACTIVITY', id, fields);
-      }
+      // One location for the whole batch, then every invoice, archive row
+      // and end-of-day upload (in list order) together, or none.
+      final location = await _visitFields();
+      await _commitInvoiceWork(
+        items: updatedItems,
+        records: archived,
+        changes: [
+          for (final (id, fields) in queued)
+            _pendingChange('BATCH_ACTIVITY', id,
+                _changePayload('BATCH_ACTIVITY', id, fields, location: location)),
+        ],
+      );
 
       _showSuccess('Batch activity saved successfully', silent: silent);
       logDebug(
@@ -610,7 +630,7 @@ class CollectionRepository extends GetxController {
     } catch (e) {
       logDebug('CollectionRepository.saveBatchActivity error: $e');
       _showError('Failed to save batch activity', silent: silent);
-      if (!silent) rethrow;
+      rethrow;
     }
   }
 
@@ -639,22 +659,62 @@ class CollectionRepository extends GetxController {
 
   Future<void> _queueChange(
       String operation, String itemId, Map<String, dynamic> fields) async {
-    final change = <String, dynamic>{
-      'Operation': operation,
-      'ItemId': itemId,
-      'CollectorName': collectorName,
-      // Where the phone was when the work was saved (Settings → Visit
-      // location tells the collector). Never blocks the save: a missing
-      // position goes up as LocationStatus instead.
-      if (Get.isRegistered<BVisitLocation>())
-        ...await Get.find<BVisitLocation>().fields(),
-      ...fields,
-    };
+    final change = _changePayload(operation, itemId, fields,
+        location: await _visitFields());
     await Get.find<SyncManager>().queueChange(
       operation: operation,
       payload: jsonEncode(change),
       itemId: itemId,
     );
+  }
+
+  /// Where the phone was when the work was saved (Settings → Visit location
+  /// tells the collector). Never blocks the save for long: a missing
+  /// position goes up as LocationStatus instead.
+  Future<Map<String, dynamic>> _visitFields() async =>
+      Get.isRegistered<BVisitLocation>()
+          ? await Get.find<BVisitLocation>().fields()
+          : const {};
+
+  /// One element of UploadCollectionDto.Changes.
+  Map<String, dynamic> _changePayload(
+          String operation, String itemId, Map<String, dynamic> fields,
+          {required Map<String, dynamic> location}) =>
+      {
+        'Operation': operation,
+        'ItemId': itemId,
+        'CollectorName': collectorName,
+        ...location,
+        ...fields,
+      };
+
+  PendingChange _pendingChange(
+          String operation, String itemId, Map<String, dynamic> payload) =>
+      PendingChange(
+        operation: operation,
+        payload: jsonEncode(payload),
+        itemId: itemId,
+        createdAt: DateTime.now().toIso8601String(),
+      );
+
+  /// Writes a collection's invoices, archive rows and queued uploads in one
+  /// transaction (see [CollectionSaveDao]), trying again twice when it fails
+  /// for a moment. Safe to repeat: a failed attempt left nothing behind.
+  /// Throws when every attempt failed.
+  Future<void> _commitInvoiceWork({
+    required List<CollectionItemModel> items,
+    required List<CollectionEngagementRecord> records,
+    required List<PendingChange> changes,
+  }) async {
+    final db = await DatabaseHelper.instance.database;
+    await BRetry.run(
+        () => CollectionSaveDao(db).commitInvoiceWork(
+            items: items, records: records, changes: changes),
+        label: 'saving a collection');
+    if (records.isNotEmpty) ownEngagementVersion.value++;
+    if (Get.isRegistered<SyncManager>()) {
+      await Get.find<SyncManager>().refreshPendingStatus();
+    }
   }
 
   /// Upload all queued changes (end-of-day), a small batch at a time
@@ -903,19 +963,6 @@ class CollectionRepository extends GetxController {
       ownEngagementVersion.value++;
     } catch (e) {
       logDebug('CollectionRepository._archive error: $e');
-    }
-  }
-
-  /// Archive a batch in one transaction. A batch engagement can cover a whole
-  /// account, and one commit beats one round trip per invoice.
-  Future<void> _archiveAll(List<CollectionEngagementRecord> records) async {
-    if (records.isEmpty) return;
-    try {
-      final dao = await DatabaseHelper.instance.collectionEngagementDao;
-      await dao.upsertAll(records);
-      ownEngagementVersion.value++;
-    } catch (e) {
-      logDebug('CollectionRepository._archiveAll error: $e');
     }
   }
 

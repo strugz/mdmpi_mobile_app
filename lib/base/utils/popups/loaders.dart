@@ -62,13 +62,16 @@ class BLoaders {
     ));
   }
 
-  /// The one call that puts a snackbar on screen.
+  /// The one call that puts a snackbar on screen. [actionLabel] with
+  /// [onAction] adds a button (e.g. Retry) that also closes the message.
   static void snackBar({
     required String title,
     String message = '',
     Color? background,
     IconData icon = Iconsax.info_circle,
     int duration = 3,
+    String? actionLabel,
+    VoidCallback? onAction,
   }) {
     if (Get.testMode) return;
     final context = Get.context;
@@ -96,6 +99,17 @@ class BLoaders {
       reverseAnimationCurve: Curves.easeOutCubic,
       // Otherwise a message spans a tablet or a desktop window edge to edge.
       maxWidth: 520,
+      mainButton: actionLabel == null || onAction == null
+          ? null
+          : TextButton(
+              onPressed: () {
+                if (Get.isSnackbarOpen) Get.closeCurrentSnackbar();
+                onAction();
+              },
+              child: Text(actionLabel,
+                  style: const TextStyle(
+                      color: BColors.white, fontWeight: FontWeight.w600)),
+            ),
     );
   }
 
@@ -123,7 +137,11 @@ class BLoaders {
       );
 
   static void errorSnackBar(
-          {required String title, String message = '', int duration = 4}) =>
+          {required String title,
+          String message = '',
+          int duration = 4,
+          String? actionLabel,
+          VoidCallback? onAction}) =>
       snackBar(
         title: title,
         message: message,
@@ -131,5 +149,7 @@ class BLoaders {
         icon: Iconsax.close_circle,
         // Something went wrong is worth a beat longer than something worked.
         duration: duration,
+        actionLabel: actionLabel,
+        onAction: onAction,
       );
 }

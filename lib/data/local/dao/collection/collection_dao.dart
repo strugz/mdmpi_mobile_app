@@ -140,8 +140,9 @@ class CollectionDao {
   }
 
   /// Insert a single history record.
-  Future<int> _insertHistoryRecord(String itemId, CollectionHistoryModel history) async {
-    return await db.insert(
+  Future<int> _insertHistoryRecord(String itemId, CollectionHistoryModel history,
+      {DatabaseExecutor? executor}) async {
+    return await (executor ?? db).insert(
       'a_tblCollectionHistory',
       {
         'itemId': itemId,
@@ -159,8 +160,11 @@ class CollectionDao {
     );
   }
 
-  /// Update an existing collection item.
-  Future<void> updateCollectionItem(CollectionItemModel item) async {
+  /// Update an existing collection item. Pass [executor] to write inside a
+  /// caller's transaction.
+  Future<void> updateCollectionItem(CollectionItemModel item,
+      {DatabaseExecutor? executor}) async {
+    final db = executor ?? this.db;
     final dbJson = _apiJsonToDbJson(item.toJson());
 
     await db.update(
@@ -179,7 +183,7 @@ class CollectionDao {
 
     if (item.history.isNotEmpty) {
       for (var history in item.history) {
-        await _insertHistoryRecord(item.id, history);
+        await _insertHistoryRecord(item.id, history, executor: db);
       }
     }
   }

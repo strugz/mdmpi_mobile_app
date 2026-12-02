@@ -70,7 +70,9 @@ class BVisitLocation {
     bool? supported,
     this.timeout = const Duration(seconds: 4),
     this.maxAge = const Duration(minutes: 2),
-  })  : _serviceEnabled = serviceEnabled ?? Geolocator.isLocationServiceEnabled,
+    Duration? overallLimit,
+  })  : overallLimit = overallLimit ?? timeout + const Duration(seconds: 4),
+        _serviceEnabled = serviceEnabled ?? Geolocator.isLocationServiceEnabled,
         _checkPermission = checkPermission ?? Geolocator.checkPermission,
         _requestPermission = requestPermission ?? Geolocator.requestPermission,
         _currentFix = currentFix ?? _geolocatorCurrent,
@@ -89,6 +91,10 @@ class BVisitLocation {
 
   final Duration timeout;
   final Duration maxAge;
+
+  /// The most [fields] may take: [timeout] for the fix, plus time for the
+  /// checks and a permission answer.
+  final Duration overallLimit;
 
   VisitFix? _cached;
   bool _askedThisSession = false;
@@ -127,8 +133,19 @@ class BVisitLocation {
   }
 
   /// The fields to send with a queued change; empty where it does not apply.
+  ///
+  /// Capped at [overallLimit]: a save waits for this before it is written,
+  /// and the permission dialog asked on the first save of a session waits
+  /// for the collector. Past the cap the save goes ahead as UNAVAILABLE.
   Future<Map<String, dynamic>> fields() async {
     if (!_supported) return const {};
+    return _fields().timeout(overallLimit, onTimeout: () {
+      logDebug('BVisitLocation: no position within $overallLimit');
+      return {'LocationStatus': BVisitLocationStatus.unavailable};
+    });
+  }
+
+  Future<Map<String, dynamic>> _fields() async {
     try {
       final cached = _cached;
       if (cached != null && _now().difference(cached.at) <= maxAge) {
