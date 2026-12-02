@@ -60,6 +60,18 @@ class BWhatsNew {
   BWhatsNew._();
 
   static const List<WhatsNewGroup> groups = [
+    WhatsNewGroup(version: '1.1.127', items: [
+      WhatsNewItem(
+          icon: Iconsax.refresh,
+          title: 'The app tells you when an update is out',
+          detail: 'Once a day the app checks for a newer version and shows '
+              'which build fits your phone. Update opens the download page.'),
+      WhatsNewItem(
+          icon: Iconsax.mobile,
+          title: 'Check for updates in About',
+          detail: 'Settings → About shows the build your phone gets, lets '
+              'you change it, and has a Check for update button.'),
+    ]),
     WhatsNewGroup(version: '1.1.126', items: [
       WhatsNewItem(
           area: 'Collection',
