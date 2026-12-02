@@ -25,3 +25,7 @@ Download: https://github.com/strugz/mdmpi_mobile_app/releases/tag/v<version> (do
 ```
 
 No change list, cards, patch notes or commit hashes. The source of truth is "Release announcement" in `CLAUDE.md`.
+
+4. Only when the request describes a problem this release fixes for staff: after the announcement,
+   output the issue note as a separate second message, following "Issue note" in `CLAUDE.md`.
+   Otherwise output the announcement alone.

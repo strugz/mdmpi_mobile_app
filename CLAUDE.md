@@ -137,6 +137,37 @@ The `+sms` line points staff on Android 11 and below to the SMS build (see the
 branch section above). `%2B` is the `+` in the tag, as GitHub writes it. Send it only
 once both releases show `app-release.apk` under Assets.
 
+### Issue note (second message, only when a release fixes a problem)
+
+When a release fixes a problem staff ran into, or one that touched their work or data
+(a collection lost, a delivery not saved, a wrong amount), send a short second message
+right after the announcement. Never for ordinary features: those stay in What's New.
+The announcement itself stays exactly as above.
+
+- First line: who it is for and how soon, e.g. `📌 Collection team, please update today.`
+  (`@all` when everyone is affected).
+- What went wrong, as staff saw it, in plain words: two or three sentences.
+- What the update fixes: two or three bullets (`•`), what they will see now.
+- What to do: before updating (e.g. upload first) and if they were affected (e.g. record
+  it again and tell the office).
+- Under about 120 words. No file names, code, version internals, SI numbers, customer
+  names or who made the mistake.
+
+Example (1.1.126):
+
+```
+📌 Collection team, please update today.
+
+We found a problem in the last version. In rare cases a collection showed as saved on the phone and was counted in Collected this Month, but it never went into Upload Data. It never reached the server, and after the next Download Bucket the invoice came back as unpaid.
+
+In 1.1.126:
+• A collection is saved together with its upload, so it can't go missing anymore.
+• If the phone can't save it, you'll see "Not saved" with a Retry button. The invoice stays unpaid until it's saved.
+
+Before you update: tap Upload All so nothing is left on the phone.
+If an invoice you already collected shows as unpaid again, record it again, upload it, and let the office know.
+```
+
 ## Reporting changes
 
 Whenever a turn changes something (code, tests, docs, config, a commit), always end the
