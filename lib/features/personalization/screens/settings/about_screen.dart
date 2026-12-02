@@ -7,6 +7,7 @@ import 'package:mdmpi_mobile_app/base/utils/constants/sizes.dart';
 import 'package:mdmpi_mobile_app/base/utils/logger.dart';
 import 'package:mdmpi_mobile_app/base/utils/popups/loaders.dart';
 import 'package:mdmpi_mobile_app/common/widgets/appbar/appbar.dart';
+import 'package:mdmpi_mobile_app/features/personalization/controller/update_prompt_controller.dart';
 import 'package:mdmpi_mobile_app/features/personalization/controller/user_controller.dart';
 import 'package:mdmpi_mobile_app/features/personalization/models/whats_new.dart';
 
@@ -102,6 +103,11 @@ class AboutScreen extends StatelessWidget {
                   ? null
                   : info.label,
             ),
+            if (Get.isRegistered<UpdatePromptController>() &&
+                Get.find<UpdatePromptController>().enabled) ...[
+              const SizedBox(height: BSizes.spaceBtwItems),
+              _UpdateCard(controller: Get.find<UpdatePromptController>()),
+            ],
             const SizedBox(height: BSizes.spaceBtwSections),
             if (group != null && group.items.isNotEmpty) ...[
               Text("What's new in ${group.version}",
@@ -199,6 +205,100 @@ class _VersionHeader extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Updates (Android): the build this phone follows with Change, a manual
+/// check, and Update when a newer release was found.
+class _UpdateCard extends StatefulWidget {
+  const _UpdateCard({required this.controller});
+
+  final UpdatePromptController controller;
+
+  @override
+  State<_UpdateCard> createState() => _UpdateCardState();
+}
+
+class _UpdateCardState extends State<_UpdateCard> {
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.loadSettings();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.controller;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return Container(
+      key: const ValueKey('about-update'),
+      padding: const EdgeInsets.all(BSizes.md - 2),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5)),
+      ),
+      child: Obx(() {
+        final build = c.build;
+        final release = c.available.value;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('This phone gets',
+                          style: theme.textTheme.labelMedium
+                              ?.copyWith(color: cs.onSurfaceVariant)),
+                      Text(build?.label ?? 'Not chosen yet',
+                          style: theme.textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w700)),
+                    ],
+                  ),
+                ),
+                TextButton(
+                  key: const ValueKey('about-update-change'),
+                  onPressed: c.changeBuild,
+                  child: const Text('Change'),
+                ),
+              ],
+            ),
+            if (c.checkMessage.value case final message?)
+              Padding(
+                padding: const EdgeInsets.only(top: BSizes.xs),
+                child: Text(message,
+                    key: const ValueKey('about-update-message'),
+                    style: theme.textTheme.bodySmall),
+              ),
+            const SizedBox(height: BSizes.sm),
+            Wrap(
+              spacing: BSizes.sm,
+              runSpacing: BSizes.xs,
+              children: [
+                OutlinedButton.icon(
+                  key: const ValueKey('about-update-check'),
+                  onPressed: c.isChecking.value ? null : c.checkNow,
+                  icon: const Icon(Iconsax.refresh, size: 18),
+                  label: Text(c.isChecking.value
+                      ? 'Checking…'
+                      : 'Check for update'),
+                ),
+                if (release != null)
+                  FilledButton(
+                    key: const ValueKey('about-update-open'),
+                    onPressed: c.promptAvailable,
+                    child: Text('Update to ${release.version}'),
+                  ),
+              ],
+            ),
+          ],
+        );
+      }),
     );
   }
 }

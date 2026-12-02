@@ -32,7 +32,9 @@ class MainActivity: FlutterActivity() {
         configureSms(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mdmpi/sim_info")
             .setMethodCallHandler { call, result ->
-                if (call.method == "getDefaultSmsSim") {
+                if (call.method == "sdkInt") {
+                    result.success(Build.VERSION.SDK_INT)
+                } else if (call.method == "getDefaultSmsSim") {
                     try {
                         result.success(defaultSmsSim())
                     } catch (e: SecurityException) {
