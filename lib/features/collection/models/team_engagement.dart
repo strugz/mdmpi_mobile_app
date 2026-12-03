@@ -84,6 +84,11 @@ class TeamEngagement {
     this.purposeOfVisit,
     this.bankName,
     this.referenceNo,
+    this.latitude,
+    this.longitude,
+    this.locationAccuracy,
+    this.locationAt,
+    this.locationStatus,
   });
 
   final String kind;
@@ -106,6 +111,34 @@ class TeamEngagement {
   final String? purposeOfVisit;
   final String? bankName;
   final String? referenceNo;
+
+  /// Where the phone was when the collector saved it (engagements only; null
+  /// on deposits, CWT pick-ups, older rows and older servers).
+  final double? latitude;
+  final double? longitude;
+
+  /// Metres, as the phone reported it.
+  final double? locationAccuracy;
+
+  /// When the position was taken, Philippine time.
+  final DateTime? locationAt;
+
+  /// OK / DENIED / OFF / UNAVAILABLE.
+  final String? locationStatus;
+
+  bool get hasLocation => latitude != null && longitude != null;
+
+  /// Why there is no location, in plain words; null when there is one or
+  /// nothing was recorded either way (deposits, older rows).
+  String? get locationNote {
+    if (hasLocation) return null;
+    return switch (locationStatus?.toUpperCase()) {
+      'OFF' => 'Location was off',
+      'DENIED' => 'Location not allowed',
+      'UNAVAILABLE' || 'OK' => 'No location',
+      _ => null,
+    };
+  }
 
   bool get isDeposit => kind == 'Deposit';
   bool get isDeferred => activityType == 'Deferred';
@@ -138,6 +171,11 @@ class TeamEngagement {
       purposeOfVisit: _strOrNull(_pick(json, 'PurposeOfVisit')),
       bankName: _strOrNull(_pick(json, 'BankName')),
       referenceNo: _strOrNull(_pick(json, 'ReferenceNo')),
+      latitude: _numOrNull(_pick(json, 'Latitude')),
+      longitude: _numOrNull(_pick(json, 'Longitude')),
+      locationAccuracy: _numOrNull(_pick(json, 'LocationAccuracy')),
+      locationAt: DateTime.tryParse(_str(_pick(json, 'LocationAt'))),
+      locationStatus: _strOrNull(_pick(json, 'LocationStatus')),
     );
   }
 }
@@ -235,4 +273,9 @@ String? _strOrNull(dynamic value) {
 double _num(dynamic value) {
   if (value is num) return value.toDouble();
   return double.tryParse(_str(value)) ?? 0;
+}
+
+double? _numOrNull(dynamic value) {
+  if (value is num) return value.toDouble();
+  return double.tryParse(_str(value));
 }

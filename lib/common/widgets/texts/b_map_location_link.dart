@@ -51,7 +51,11 @@ class BMapLocationLink extends StatelessWidget {
     return 'https://www.google.com/maps/search/?api=1&query=$query';
   }
 
-  Future<void> _openMap(_Coordinates coordinates) async {
+  /// Opens Google Maps at a position; a snackbar says so when it cannot.
+  static Future<void> openInGoogleMaps(double latitude, double longitude) =>
+      _openMap(_Coordinates(latitude: latitude, longitude: longitude));
+
+  static Future<void> _openMap(_Coordinates coordinates) async {
     try {
       await BDevicesUtils.launchUrl(_buildGoogleMapsUrl(coordinates));
     } catch (_) {
