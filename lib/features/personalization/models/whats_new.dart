@@ -60,6 +60,25 @@ class BWhatsNew {
   BWhatsNew._();
 
   static const List<WhatsNewGroup> groups = [
+    WhatsNewGroup(version: '1.1.128', items: [
+      WhatsNewItem(
+          area: 'Collection',
+          icon: Iconsax.location,
+          title: 'Heads can see where each visit was saved',
+          detail: 'In Team Activity, each entry shows where it was saved. '
+              'Tap it to open Google Maps, or tap Map to see the day on one map.'),
+      WhatsNewItem(
+          area: 'Collection',
+          icon: Iconsax.location_tick,
+          title: 'Your Head sees your saved location',
+          detail: 'The location recorded when you save an engagement is now '
+              'shown to your Collection Head. Settings → Visit location says so.'),
+      WhatsNewItem(
+          icon: Iconsax.info_circle,
+          title: 'A Collection update',
+          detail: 'This update is for the Collection team. Nothing changes '
+              'in Logistics.'),
+    ]),
     WhatsNewGroup(version: '1.1.127', items: [
       WhatsNewItem(
           icon: Iconsax.refresh,
