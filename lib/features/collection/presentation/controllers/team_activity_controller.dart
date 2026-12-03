@@ -27,16 +27,22 @@ class TeamActivityController extends GetxController {
   TeamActivityController(
       {TeamFeedLoader? load,
       TeamMembersLoader? members,
-      DateTime Function()? now})
+      DateTime Function()? now,
+      bool? mapSupported})
       : _load = load ?? _fromRepository,
         _members = members ?? _membersFromDirectory,
-        _now = now ?? DateTime.now;
+        _now = now ?? DateTime.now,
+        mapSupported = mapSupported ?? GetPlatform.isAndroid;
 
   static TeamActivityController get instance => Get.find();
 
   final TeamFeedLoader _load;
   final TeamMembersLoader _members;
   final DateTime Function() _now;
+
+  /// The day map needs Google Maps on the phone (Android only); elsewhere
+  /// each entry's location still opens Google Maps in the browser.
+  final bool mapSupported;
 
   /// The picker: the Firestore `Users` whose Department is Collection, by
   /// name (decided 2026-09-25: only those, not CNTMST and not "whoever
@@ -118,8 +124,21 @@ class TeamActivityController extends GetxController {
             'collectorCode': e.collectorCode,
             'collectorName': e.collectorLabel,
             'key': e.key,
+            'visit': e,
           },
       ];
+
+  /// The entries on [day] that carry a location, in the order they were
+  /// saved: the pins for the day map.
+  List<TeamEngagement> mappable(DateTime day) {
+    final visits = on(day).where((e) => e.hasLocation).toList();
+    visits.sort((a, b) {
+      final at = a.locationAt, bt = b.locationAt;
+      if (at == null || bt == null) return a.id.compareTo(b.id);
+      return at.compareTo(bt);
+    });
+    return visits;
+  }
 
   /// Sum collected on [day] (deposits are the collector's activity, so they
   /// are not summed; neither is a CWT pick-up, which carries no amount).

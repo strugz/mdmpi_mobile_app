@@ -36,6 +36,8 @@ class BRoutes{
   static const collectionSmsOutbox = '/collection/sms-outbox';
   static const myHead = '/settings/my-head';
   static const teamActivity = '/collection/team-activity';
+  // Argument: TeamVisitMapArgs (the day and its located visits).
+  static const teamVisitMap = '/collection/team-visit-map';
   static const collectionStorage = '/settings/collection-storage';
   static const collectionTheme = '/settings/collection-theme';
   static const logisticsTheme = '/settings/logistics-theme';
