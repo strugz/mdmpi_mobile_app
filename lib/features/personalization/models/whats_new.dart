@@ -60,6 +60,66 @@ class BWhatsNew {
   BWhatsNew._();
 
   static const List<WhatsNewGroup> groups = [
+    WhatsNewGroup(version: '1.1.128', items: [
+      WhatsNewItem(
+          area: 'Collection',
+          icon: Iconsax.location,
+          title: 'Heads can see where each visit was saved',
+          detail: 'In Team Activity, each entry shows where it was saved. '
+              'Tap it to open Google Maps, or tap Map to see the day on one map.'),
+      WhatsNewItem(
+          area: 'Collection',
+          icon: Iconsax.location_tick,
+          title: 'Your Head sees your saved location',
+          detail: 'The location recorded when you save an engagement is now '
+              'shown to your Collection Head. Settings → Visit location says so.'),
+      WhatsNewItem(
+          icon: Iconsax.info_circle,
+          title: 'A Collection update',
+          detail: 'This update is for the Collection team. Nothing changes '
+              'in Logistics.'),
+    ]),
+    WhatsNewGroup(version: '1.1.127', items: [
+      WhatsNewItem(
+          icon: Iconsax.refresh,
+          title: 'The app tells you when an update is out',
+          detail: 'Once a day the app checks for a newer version and shows '
+              'which build fits your phone. Update opens the download page.'),
+      WhatsNewItem(
+          icon: Iconsax.mobile,
+          title: 'Check for updates in About',
+          detail: 'Settings → About shows the build your phone gets, lets '
+              'you change it, and has a Check for update button.'),
+    ]),
+    WhatsNewGroup(version: '1.1.126', items: [
+      WhatsNewItem(
+          area: 'Collection',
+          icon: Iconsax.shield_tick,
+          title: 'Collections are saved safely',
+          detail: 'A collection is saved together with its upload, so it '
+              'can no longer go missing from Upload Data. "Saved" now '
+              'shows only once it really is.'),
+      WhatsNewItem(
+          area: 'Collection',
+          icon: Iconsax.refresh,
+          title: 'Retry when a save fails',
+          detail: 'If the phone cannot save a collection, you see "Not '
+              'saved" with a Retry button, and the invoice stays unpaid '
+              'until it is saved.'),
+      WhatsNewItem(
+          area: 'Logistics',
+          icon: Iconsax.edit,
+          title: 'Cleaner scanned item names',
+          detail: 'Scanned descriptions are corrected using items the app '
+              'already knows, so "8ottle" reads as "Bottle".'),
+      WhatsNewItem(
+          area: 'Logistics',
+          icon: Iconsax.box,
+          title: 'Quantity, unit and batch in the right place',
+          detail: 'A reading like "1.00 BOX" is split into quantity and '
+              'unit, and a batch at the end of a description moves to '
+              'Batches.'),
+    ]),
     WhatsNewGroup(version: '1.1.125', items: [
       WhatsNewItem(
           area: 'Logistics',

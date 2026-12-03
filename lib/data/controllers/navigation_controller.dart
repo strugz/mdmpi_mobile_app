@@ -12,6 +12,7 @@ import 'package:mdmpi_mobile_app/features/logistics/screens/delivery_location/lo
 import 'package:mdmpi_mobile_app/features/logistics/screens/home/home.dart';
 import 'package:mdmpi_mobile_app/features/logistics/screens/request.dart';
 import 'package:mdmpi_mobile_app/features/personalization/controller/daily_quote_prompt_controller.dart';
+import 'package:mdmpi_mobile_app/features/personalization/controller/update_prompt_controller.dart';
 import 'package:mdmpi_mobile_app/features/personalization/controller/whats_new_prompt_controller.dart';
 import 'package:mdmpi_mobile_app/features/personalization/screens/settings/settings.dart';
 
@@ -36,6 +37,9 @@ class NavigationController extends GetxController {
   Future<void> _showStartupPrompts() async {
     if (Get.isRegistered<WhatsNewPromptController>()) {
       await Get.find<WhatsNewPromptController>().showIfDue();
+    }
+    if (Get.isRegistered<UpdatePromptController>()) {
+      await Get.find<UpdatePromptController>().showIfDue();
     }
     if (Get.isRegistered<DailyQuotePromptController>()) {
       await Get.find<DailyQuotePromptController>().showIfDue();

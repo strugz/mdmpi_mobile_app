@@ -9,11 +9,11 @@ import 'package:mdmpi_mobile_app/features/collection/models/collection_history_m
 import 'package:mdmpi_mobile_app/features/collection/models/collection_item_model.dart';
 import 'package:mdmpi_mobile_app/features/collection/presentation/controllers/collection_activity_controller.dart';
 import 'package:mdmpi_mobile_app/features/collection/presentation/pages/activity/widgets/quick_fill_chip.dart';
-import 'package:mdmpi_mobile_app/base/utils/popups/loaders.dart';
 import 'package:mdmpi_mobile_app/base/utils/helpers/reveal_scroll.dart';
 import 'package:mdmpi_mobile_app/features/collection/presentation/widgets/bank_field.dart';
 import 'package:mdmpi_mobile_app/features/collection/helpers/collection_theme.dart';
 import 'package:mdmpi_mobile_app/common/widgets/form/b_amount_blur_pad.dart';
+import 'package:mdmpi_mobile_app/features/collection/presentation/widgets/collection_save_outcome.dart';
 
 /// Record one payment against several invoices at once.
 ///
@@ -339,25 +339,37 @@ class _BatchActivityDetailScreenState extends State<BatchActivityDetailScreen> {
 
     _saving = true;
 
-    // The batch SMS goes out in the background from the SMS Outbox; the
-    // screen does not wait for it.
-    controller.saveBatchActivity(
-      ids: widget.items.map((e) => e.id).toList(),
-      statuses: finalStatuses,
-      remarks: finalRemarks,
-      amounts: finalAmounts,
-      totalAmountReceived: _targetTotal,
-      bankName: isCheck ? trimmedOrNull(bankNameController) : null,
-      checkNumber: isCheck ? trimmedOrNull(checkNumberController) : null,
-      checkDate: isCheck ? trimmedOrNull(checkDateController) : null,
-      purposeOfVisit: 'Collection',
-    );
+    // Read now: the fields are gone once the screen closes, and Retry saves
+    // exactly what was entered.
+    final ids = widget.items.map((e) => e.id).toList();
+    final targetTotal = _targetTotal;
+    final bankName = isCheck ? trimmedOrNull(bankNameController) : null;
+    final checkNumber = isCheck ? trimmedOrNull(checkNumberController) : null;
+    final checkDate = isCheck ? trimmedOrNull(checkDateController) : null;
+    Future<bool> save() => controller.saveBatchActivity(
+          ids: ids,
+          statuses: finalStatuses,
+          remarks: finalRemarks,
+          amounts: finalAmounts,
+          totalAmountReceived: targetTotal,
+          bankName: bankName,
+          checkNumber: checkNumber,
+          checkDate: checkDate,
+          purposeOfVisit: 'Collection',
+        );
 
+    // The batch SMS goes out in the background from the SMS Outbox; the
+    // screen does not wait for it. It closes at once, and says Saved only
+    // once the batch is on the phone and queued for upload.
+    final total = BFormatter.formatPesoCurrency(targetTotal);
+    final first = save();
     Get.back();
-    BLoaders.successSnackBar(
-      title: 'Saved',
-      message:
-          'Recorded ${BFormatter.formatPesoCurrency(_targetTotal)} across ${widget.items.length} invoices.',
+    await CollectionSaveOutcome.report(
+      first,
+      retry: save,
+      savedMessage: 'Recorded $total across ${ids.length} invoices.',
+      notSavedMessage: 'The $total across ${ids.length} invoices was not '
+          'saved. Tap Retry, or record it again.',
     );
   }
 

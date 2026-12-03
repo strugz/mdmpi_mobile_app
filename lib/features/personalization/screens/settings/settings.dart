@@ -445,10 +445,11 @@ class _VisitLocationTileState extends State<_VisitLocationTile> {
       final state = settings.visitLocation.value;
       final subTitle = switch (state) {
         VisitLocationState.on =>
-          'On · your location is recorded each time you save an engagement',
+          'On · your location is recorded each time you save an engagement '
+              'and shown to your Collection Head',
         VisitLocationState.needsPermission =>
           'Needs permission · tap to allow; your location is recorded on '
-              'each saved engagement',
+              'each saved engagement and shown to your Collection Head',
         VisitLocationState.blocked =>
           'Blocked · tap to allow it in the phone settings',
         VisitLocationState.serviceOff =>

@@ -200,9 +200,11 @@ class CollectionEngagementDao {
       );
 
   /// One transaction for a batch engagement, which can cover a whole account.
-  Future<void> upsertAll(List<CollectionEngagementRecord> records) async {
+  /// Pass [executor] to write inside a caller's transaction.
+  Future<void> upsertAll(List<CollectionEngagementRecord> records,
+      {DatabaseExecutor? executor}) async {
     if (records.isEmpty) return;
-    final batch = db.batch();
+    final batch = (executor ?? db).batch();
     for (final r in records) {
       batch.insert(table, r.toJson(),
           conflictAlgorithm: ConflictAlgorithm.replace);

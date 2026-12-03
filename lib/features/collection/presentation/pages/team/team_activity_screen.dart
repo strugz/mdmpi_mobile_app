@@ -5,7 +5,10 @@ import 'package:table_calendar/table_calendar.dart';
 import 'package:mdmpi_mobile_app/base/utils/constants/sizes.dart';
 import 'package:mdmpi_mobile_app/base/utils/devices/device_utility.dart';
 import 'package:mdmpi_mobile_app/base/utils/formatters/formatters.dart';
+import 'package:mdmpi_mobile_app/base/utils/routes/routes.dart';
+import 'package:mdmpi_mobile_app/common/widgets/texts/b_map_location_link.dart';
 import 'package:mdmpi_mobile_app/features/collection/helpers/collection_theme.dart';
+import 'package:mdmpi_mobile_app/features/collection/helpers/team_visit_map.dart';
 import 'package:mdmpi_mobile_app/features/collection/models/collection_history_model.dart';
 import 'package:mdmpi_mobile_app/features/collection/models/team_engagement.dart';
 import 'package:mdmpi_mobile_app/features/collection/presentation/controllers/team_activity_controller.dart';
@@ -267,6 +270,7 @@ class _Body extends StatelessWidget {
     final loading = controller.isLoading.value;
     final error = controller.error.value;
     final dayEntries = controller.dayEntries(selected);
+    final mappable = controller.mappable(selected);
 
     List<TeamEngagement> eventsFor(DateTime day) =>
         byDay[DateTime(day.year, day.month, day.day)] ?? const [];
@@ -336,6 +340,12 @@ class _Body extends StatelessWidget {
                               day: selected,
                               count: dayEntries.length,
                               collected: controller.collectedOn(selected),
+                              onMap: controller.mapSupported &&
+                                      mappable.isNotEmpty
+                                  ? () => Get.toNamed(BRoutes.teamVisitMap,
+                                      arguments: TeamVisitMapArgs(
+                                          day: selected, visits: mappable))
+                                  : null,
                             ),
                             if (dayEntries.isEmpty)
                               _EmptyDay(
@@ -400,11 +410,18 @@ class _Avatar extends StatelessWidget {
 /// "Today · 2 engagements" with what was collected that day on the right.
 class _DayHeading extends StatelessWidget {
   const _DayHeading(
-      {required this.day, required this.count, required this.collected});
+      {required this.day,
+      required this.count,
+      required this.collected,
+      this.onMap});
 
   final DateTime day;
   final int count;
   final double collected;
+
+  /// Opens the day map; null hides the button (no located visit, or no
+  /// Google Maps on this platform).
+  final VoidCallback? onMap;
 
   @override
   Widget build(BuildContext context) {
@@ -433,8 +450,71 @@ class _DayHeading extends StatelessWidget {
               style: theme.textTheme.titleSmall
                   ?.copyWith(color: BCollectionColors.success),
             ),
+          if (onMap != null) ...[
+            const SizedBox(width: BSizes.xs),
+            TextButton.icon(
+              key: const ValueKey('team-day-map'),
+              onPressed: onMap,
+              icon: const Icon(Iconsax.map, size: 16),
+              label: const Text('Map'),
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: BSizes.sm),
+              ),
+            ),
+          ],
         ],
       ),
+    );
+  }
+}
+
+/// Under each entry: where it was saved (tap opens Google Maps), or why
+/// there is no location. Nothing for deposits, CWT pick-ups and older rows.
+class _VisitLocationLine extends StatelessWidget {
+  const _VisitLocationLine({required this.visit});
+
+  final TeamEngagement visit;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final note = visit.locationNote;
+    if (!visit.hasLocation && note == null) return const SizedBox.shrink();
+
+    final color = visit.hasLocation
+        ? theme.colorScheme.primary
+        : BCollectionColors.inkMuted;
+    final row = Padding(
+      padding: const EdgeInsets.symmetric(
+          horizontal: BSizes.sm, vertical: BSizes.xs),
+      child: Row(
+        children: [
+          Icon(visit.hasLocation ? Iconsax.location : Iconsax.location_slash,
+              size: 14, color: color),
+          const SizedBox(width: BSizes.xs),
+          Expanded(
+            child: Text(
+              visit.hasLocation ? BTeamVisitMap.savedHereLabel(visit) : note!,
+              style: theme.textTheme.labelMedium?.copyWith(color: color),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return Padding(
+      key: ValueKey('team-visit-location-${visit.key}'),
+      padding: const EdgeInsets.only(bottom: BSizes.sm),
+      child: visit.hasLocation
+          ? InkWell(
+              borderRadius: BorderRadius.circular(BSizes.sm),
+              onTap: () => BMapLocationLink.openInGoogleMaps(
+                  visit.latitude!, visit.longitude!),
+              child: row,
+            )
+          : row,
     );
   }
 }
@@ -502,13 +582,19 @@ class _DayList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    Widget card(Map<String, dynamic> e) => ActivityHistoryCard(
-          key: ValueKey('team-entry-${e['key']}'),
-          history: e['history'] as CollectionHistoryModel,
-          accountName: e['accountName'] as String,
-          invoiceId: e['invoiceId'] as String?,
-          accountFirst: true,
-          timeOnly: true,
+    Widget card(Map<String, dynamic> e) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ActivityHistoryCard(
+              key: ValueKey('team-entry-${e['key']}'),
+              history: e['history'] as CollectionHistoryModel,
+              accountName: e['accountName'] as String,
+              invoiceId: e['invoiceId'] as String?,
+              accountFirst: true,
+              timeOnly: true,
+            ),
+            _VisitLocationLine(visit: e['visit'] as TeamEngagement),
+          ],
         );
 
     if (!groupByCollector) {

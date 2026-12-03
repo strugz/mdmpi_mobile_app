@@ -2,6 +2,7 @@ import 'dart:ui' show Rect;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mdmpi_mobile_app/common/services/abstracts/i_text_recognition_service.dart';
+import 'package:mdmpi_mobile_app/data/models/inventory_item_model.dart';
 import 'package:mdmpi_mobile_app/features/logistics/helpers/scan/item_table_parser.dart';
 
 /// Hand-made OCR lines laid out like the sample photos in plan §1.
@@ -399,6 +400,100 @@ void main() {
       expect(r.isUnsure(0), isTrue);
     });
 
+    test('a quantity read into the Unit cell goes to Qty (capture 2026-11-27)',
+        () {
+      final r = ItemTableParser.parse([
+        ...header,
+        _l('1.00 BOX', 95, 40, 60),
+        _l('Access FT3 Cals', 200, 40, 160),
+      ]);
+      final item = r.items.single;
+      expect(item.qty, 1);
+      expect(item.unit, 'BOX');
+      expect(r.isUnsure(0), isFalse);
+    });
+
+    test('Unit cell "BOX 6" and a Qty cell "2 PCS" are split too', () {
+      final r = ItemTableParser.parse([
+        ...header,
+        _l('6', 10, 40, 10),
+        _l('BOX 6', 95, 40, 60),
+        _l('Reagent A', 200, 40, 120),
+        _l('2 PCS', 0, 80, 40),
+        _l('Reagent B', 200, 80, 120),
+      ]);
+      expect([for (final i in r.items) (i.qty, i.unit)],
+          [(6.0, 'BOX'), (2.0, 'PCS')]);
+    });
+
+    test('different numbers under Qty and Unit: Qty kept, row flagged', () {
+      final r = ItemTableParser.parse([
+        ...header,
+        _l('3', 10, 40, 10),
+        _l('1.00 BOX', 95, 40, 60),
+        _l('Reagent A', 200, 40, 120),
+      ]);
+      expect(r.items.single.qty, 3);
+      expect(r.items.single.unit, 'BOX');
+      expect(r.isUnsure(0), isTrue);
+    });
+
+    test('a batch at the end of a description moves to the batches', () {
+      final r = ItemTableParser.parse([
+        ...header,
+        _l('1', 10, 40, 10),
+        _l('BOX', 100, 40, 40),
+        _l('Access FT3 Cals (PN 33855)', 200, 40, 260),
+        _l('689935 06/05/2027', 200, 62, 170),
+        _l('2', 10, 120, 10),
+        _l('BOX', 100, 120, 40),
+        _l('Reagent 500mL 0179170 2.00 07/18/2027', 200, 120, 300),
+      ]);
+      expect(r.items.map((i) => i.description),
+          ['Access FT3 Cals (PN 33855)', 'Reagent 500mL']);
+      final b0 = r.items[0].batches.single;
+      expect((b0.batchSerial, b0.batchQuantity, b0.expiryDate),
+          ('689935', 1.0, '06/05/2027'));
+      final b1 = r.items[1].batches.single;
+      expect((b1.batchSerial, b1.batchQuantity, b1.expiryDate),
+          ('0179170', 2.0, '07/18/2027'));
+    });
+
+    test('capture 2026-11-27: "1.00 8OX" under Unit is qty 1 and BOX', () {
+      final r = ItemTableParser.parse([
+        ...header,
+        _l('1.00 8OX', 95, 40, 60),
+        _l('Access FT3 Cals', 200, 40, 160),
+      ]);
+      expect((r.items.single.qty, r.items.single.unit), (1.0, 'BOX'));
+    });
+
+    test('a date with a letter in it still ends a batch, flagged', () {
+      final r = ItemTableParser.parse([
+        ...header,
+        _l('1', 10, 40, 10),
+        _l('BOX', 100, 40, 40),
+        _l('Access FT3 Cals 689935 1.00 0t/05/2027', 200, 40, 320),
+      ]);
+      final item = r.items.single;
+      expect(item.description, 'Access FT3 Cals');
+      expect(item.batches.single.batchSerial, '689935');
+      expect(item.batches.single.expiryDate, '0t/05/2027');
+      expect(r.isUnsure(0), isTrue);
+    });
+
+    test('a date inside a description is not a batch', () {
+      final r = ItemTableParser.parse([
+        ...header,
+        _l('1', 10, 40, 10),
+        _l('LOT', 100, 40, 40),
+        _l('Calibration done 06/05/2027 by engineer', 200, 40, 300),
+      ]);
+      expect(r.items.single.description,
+          'Calibration done 06/05/2027 by engineer');
+      expect(r.items.single.batches, isEmpty);
+    });
+
     test('one OCR line across several columns is split and flagged', () {
       final r = ItemTableParser.parse([
         ...header,
@@ -663,6 +758,53 @@ void main() {
         _l('BOX', 734, 457, 26, 14),
       ]);
       expect(r.items.single.itemCode, 'OSR6122T');
+    });
+  });
+
+  group('tidyItem (Gemini items on Scan items, capture 2026-11-27)', () {
+    test('batch titles and values leave the description; unit split', () {
+      final (item, unsure) = ItemTableParser.tidyItem(InventoryItemModel(
+        itemCode: 'A13430',
+        description: r'Access F3 Cals $O- S$ (PN 33855) Betch/Serial # '
+            'Quantity Expiry Date 689935 1.00 0t/05/2027',
+        qty: 1,
+        unit: '1.00 8OX',
+      ));
+      expect(item.description, r'Access F3 Cals $O- S$ (PN 33855)');
+      expect((item.qty, item.unit), (1.0, 'BOX'));
+      final b = item.batches.single;
+      expect((b.batchSerial, b.batchQuantity, b.expiryDate),
+          ('689935', 1.0, '0t/05/2027'));
+      expect(unsure, isTrue); // the expiry kept a letter
+    });
+
+    test('a clean item is left as it is', () {
+      final clean = InventoryItemModel(
+        itemCode: 'B1',
+        description: 'Lyse Reagent',
+        qty: 2,
+        unit: 'BOX',
+        batches: [
+          InventoryBatchModel(
+              batchSerial: '123', batchQuantity: 2, expiryDate: '01/02/2027'),
+        ],
+      );
+      final (item, unsure) = ItemTableParser.tidyItem(clean);
+      expect(item.description, 'Lyse Reagent');
+      expect((item.qty, item.unit), (2.0, 'BOX'));
+      expect(item.batches.single.batchSerial, '123');
+      expect(unsure, isFalse);
+    });
+
+    test('8atch as the batch title is found', () {
+      final (item, _) = ItemTableParser.tidyItem(InventoryItemModel(
+        itemCode: '',
+        description: 'Cleaner 8atch/Serial # 777123 2.00 01/02/2028',
+        qty: 2,
+        unit: 'BOTTLE',
+      ));
+      expect(item.description, 'Cleaner');
+      expect(item.batches.single.batchSerial, '777123');
     });
   });
 }

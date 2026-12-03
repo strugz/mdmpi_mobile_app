@@ -31,6 +31,7 @@ import 'package:mdmpi_mobile_app/features/collection/presentation/pages/upload/c
 import 'package:mdmpi_mobile_app/features/collection/presentation/pages/sms/sms_outbox_screen.dart';
 import 'package:mdmpi_mobile_app/features/personalization/screens/settings/my_head_screen.dart';
 import 'package:mdmpi_mobile_app/features/collection/presentation/pages/team/team_activity_screen.dart';
+import 'package:mdmpi_mobile_app/features/collection/presentation/pages/team/team_visit_map_screen.dart';
 import 'package:mdmpi_mobile_app/features/collection/presentation/pages/settings/collection_storage_screen.dart';
 import 'package:mdmpi_mobile_app/features/collection/presentation/pages/settings/collection_theme_screen.dart';
 import 'package:mdmpi_mobile_app/features/personalization/screens/settings/about_screen.dart';
@@ -90,6 +91,8 @@ class AppRoutes {
     GetPage(name: BRoutes.collectionSmsOutbox, page: () => const CollectionSmsOutboxScreen()),
     GetPage(name: BRoutes.myHead, page: () => const MyHeadScreen()),
     GetPage(name: BRoutes.teamActivity, page: () => const TeamActivityScreen()),
+    /// Argument: TeamVisitMapArgs (the day and its visits that have a location).
+    GetPage(name: BRoutes.teamVisitMap, page: () => const TeamVisitMapScreen()),
     GetPage(name: BRoutes.collectionStorage, page: () => const CollectionStorageScreen()),
     GetPage(name: BRoutes.collectionTheme, page: () => const CollectionThemeScreen()),
     GetPage(name: BRoutes.logisticsTheme, page: () => const LogisticsThemeScreen()),
