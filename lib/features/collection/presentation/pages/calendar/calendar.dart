@@ -11,6 +11,7 @@ import 'package:mdmpi_mobile_app/features/collection/models/collection_history_m
 import 'package:mdmpi_mobile_app/features/collection/models/collection_item_model.dart';
 import 'package:mdmpi_mobile_app/features/collection/presentation/controllers/collection_activity_controller.dart';
 import 'package:mdmpi_mobile_app/features/collection/presentation/controllers/collection_calendar_print_controller.dart';
+import 'package:mdmpi_mobile_app/features/collection/presentation/controllers/collection_calendar_sync_controller.dart';
 import 'package:mdmpi_mobile_app/features/collection/presentation/controllers/reconciliation_controller.dart';
 import 'package:mdmpi_mobile_app/features/collection/presentation/pages/activity/add_activity/widgets/activity_type_modal.dart';
 import 'package:mdmpi_mobile_app/features/collection/presentation/pages/activity/widgets/activity_history_list.dart';
@@ -98,6 +99,15 @@ class _CollectionCalendarScreenState extends State<CollectionCalendarScreen> {
     super.initState();
     _selectedDay = _focusedDay;
     _listController.addListener(_onListScroll);
+    _syncMonth(_focusedDay);
+  }
+
+  /// Ask the month sync for [month]'s server copy. The controller does the
+  /// once-per-session and offline thinking; here it is fire-and-forget.
+  void _syncMonth(DateTime month) {
+    if (Get.isRegistered<CollectionCalendarSyncController>()) {
+      CollectionCalendarSyncController.instance.ensureMonthSynced(month);
+    }
   }
 
   @override
@@ -274,6 +284,10 @@ class _CollectionCalendarScreenState extends State<CollectionCalendarScreen> {
           onTitleTap: _expandToMonth,
           onToday: _goToToday,
           showToday: !isSameDay(_selectedDay, DateTime.now()),
+          // Read inside the screen's Obx, so the spinner follows the fetch.
+          syncing: Get.isRegistered<CollectionCalendarSyncController>() &&
+              CollectionCalendarSyncController.instance.syncingMonths.contains(
+                  CollectionCalendarSyncController.monthKey(_focusedDay)),
         ),
         TableCalendar<Map<String, dynamic>>(
           firstDay: _firstDay,
@@ -288,7 +302,12 @@ class _CollectionCalendarScreenState extends State<CollectionCalendarScreen> {
           eventLoader: _eventsFor,
           selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
           onDaySelected: (selectedDay, _) => _selectDay(selectedDay),
-          onPageChanged: (focusedDay) => _focusedDay = focusedDay,
+          // Moving to a month loads it: swipes land here, and so do the
+          // header's arrows and Today, which animate the same PageController.
+          onPageChanged: (focusedDay) {
+            _focusedDay = focusedDay;
+            _syncMonth(focusedDay);
+          },
           onCalendarCreated: (pageController) =>
               _pageController = pageController,
           // Horizontal only. The package's vertical gesture changes the format

@@ -315,6 +315,99 @@ void main() {
     });
   });
 
+  group("the month sync's copies", () {
+    late Database db;
+    late CollectionEngagementDao dao;
+
+    setUp(() async {
+      db = await openDatabase(inMemoryDatabasePath, version: 1,
+          onCreate: (db, _) async {
+        await ensureCollectionTables(db);
+      });
+      dao = CollectionEngagementDao(db);
+    });
+
+    tearDown(() async => db.close());
+
+    Future<int> swapSeptember(List<CollectionEngagementRecord> records,
+            {String collectorCode = 'jay'}) =>
+        dao.replaceSyncCopies(
+            collectorCode: collectorCode,
+            fromDay: '2026-09-01',
+            toDay: '2026-09-30',
+            records: records);
+
+    test('a SYNC row is not the collector\'s own', () {
+      final sync = _row('2026-09-10T10:00:00',
+          source: CollectionEngagementRecord.sourceSync);
+      expect(sync.isLocal, isFalse);
+    });
+
+    test('swaps only its own collector-month', () async {
+      // In scope: jay's September SYNC copy.
+      await dao.upsert(_row('2026-09-10T10:00:00',
+          itemId: 'OLD-SYNC', source: CollectionEngagementRecord.sourceSync));
+      // Out of scope: another month, another collector, the scrape's copy,
+      // and jay's own work.
+      await dao.upsert(_row('2026-08-10T10:00:00',
+          itemId: 'AUG-SYNC', source: CollectionEngagementRecord.sourceSync));
+      await dao.upsert(_row('2026-09-11T10:00:00',
+          itemId: 'MARIA',
+          collectorCode: 'maria',
+          source: CollectionEngagementRecord.sourceSync));
+      await dao.upsert(_row('2026-09-12T10:00:00',
+          itemId: 'SCRAPE', source: CollectionEngagementRecord.sourceServer));
+      await dao.upsert(_row('2026-09-13T10:00:00', itemId: 'OWN'));
+
+      final removed = await swapSeptember([
+        _row('2026-09-14T10:00:00',
+            itemId: 'NEW-SYNC', source: CollectionEngagementRecord.sourceSync),
+      ]);
+
+      expect(removed, 1, reason: 'only OLD-SYNC was in scope');
+      final jay = await dao.getAll('jay');
+      expect(jay.map((e) => e.itemId).toSet(),
+          {'AUG-SYNC', 'SCRAPE', 'OWN', 'NEW-SYNC'});
+      expect((await dao.getAll('maria')).map((e) => e.itemId), ['MARIA']);
+    });
+
+    test('never overwrites the collector\'s own row of the same engagement',
+        () async {
+      await dao.upsert(_row('2026-09-10T10:00:00', amount: 900));
+
+      await swapSeptember([
+        _row('2026-09-10T10:00:00',
+            amount: 900, source: CollectionEngagementRecord.sourceSync),
+      ]);
+
+      final row = (await dao.getAll('jay')).single;
+      expect(row.source, CollectionEngagementRecord.sourceLocal,
+          reason: 'the recorded row outranks the server\'s copy of it');
+    });
+
+    test('supersedes the scrape\'s copy of the same engagement', () async {
+      await dao.upsert(_row('2026-09-10T10:00:00',
+          source: CollectionEngagementRecord.sourceServer));
+
+      await swapSeptember([
+        _row('2026-09-10T10:00:00',
+            source: CollectionEngagementRecord.sourceSync),
+      ]);
+
+      final row = (await dao.getAll('jay')).single;
+      expect(row.source, CollectionEngagementRecord.sourceSync,
+          reason: 'as SYNC it now survives the next download\'s rewrite');
+    });
+
+    test('survives the download\'s rewrite of the scrape\'s copies', () async {
+      await dao.upsert(_row('2026-09-10T10:00:00',
+          itemId: 'SYNCED', source: CollectionEngagementRecord.sourceSync));
+
+      expect(await dao.replaceServerCopies(const []), 0);
+      expect((await dao.getAll('jay')).single.itemId, 'SYNCED');
+    });
+  });
+
   group('the day an engagement is filed under', () {
     test('is the local day, not the UTC one', () {
       // A stamp that falls on one day in UTC and another where the collector

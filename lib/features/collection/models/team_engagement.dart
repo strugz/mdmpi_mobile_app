@@ -84,6 +84,9 @@ class TeamEngagement {
     this.purposeOfVisit,
     this.bankName,
     this.referenceNo,
+    this.checkNo,
+    this.checkDate,
+    this.settled = false,
     this.latitude,
     this.longitude,
     this.locationAccuracy,
@@ -111,6 +114,15 @@ class TeamEngagement {
   final String? purposeOfVisit;
   final String? bankName;
   final String? referenceNo;
+
+  /// Cheque details of the payment behind an engagement row; null on deposits,
+  /// CWT pick-ups, cash, and servers from before they were in the feed.
+  final String? checkNo;
+  final String? checkDate;
+
+  /// True on the engagement whose payment brought its invoice's balance to
+  /// zero; always false from servers that do not send it yet.
+  final bool settled;
 
   /// Where the phone was when the collector saved it (engagements only; null
   /// on deposits, CWT pick-ups, older rows and older servers).
@@ -171,6 +183,9 @@ class TeamEngagement {
       purposeOfVisit: _strOrNull(_pick(json, 'PurposeOfVisit')),
       bankName: _strOrNull(_pick(json, 'BankName')),
       referenceNo: _strOrNull(_pick(json, 'ReferenceNo')),
+      checkNo: _strOrNull(_pick(json, 'CheckNo')),
+      checkDate: _strOrNull(_pick(json, 'CheckDate')),
+      settled: _pick(json, 'Settled') == true,
       latitude: _numOrNull(_pick(json, 'Latitude')),
       longitude: _numOrNull(_pick(json, 'Longitude')),
       locationAccuracy: _numOrNull(_pick(json, 'LocationAccuracy')),

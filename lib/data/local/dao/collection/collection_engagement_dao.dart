@@ -39,7 +39,8 @@ class CollectionEngagementRecord {
   final List<String> documentIds;
   final String createdAt;
 
-  /// [sourceLocal] or [sourceServer]. See the column comment in db_schema.
+  /// [sourceLocal], [sourceServer] or [sourceSync]. See the column comment in
+  /// db_schema.
   final String source;
 
   /// True on the collection that paid its invoice in full (balance reached
@@ -55,7 +56,12 @@ class CollectionEngagementRecord {
   /// download rather than kept.
   static const String sourceServer = 'SERVER';
 
-  bool get isLocal => source != sourceServer;
+  /// Copied from the server's team feed by the calendar's month sync.
+  /// Replaced per collector and month; [replaceServerCopies] never touches
+  /// it, so a synced month survives the next download.
+  static const String sourceSync = 'SYNC';
+
+  bool get isLocal => source == sourceLocal;
 
   const CollectionEngagementRecord({
     required this.localRef,
@@ -156,7 +162,9 @@ class CollectionEngagementRecord {
 ///
 /// [clearServerCopied] is narrow on purpose and keeps that guarantee: it can
 /// only reach rows the backfill wrote, never an engagement this device
-/// recorded. [purgeOlderThan] is dated, and nothing calls it yet.
+/// recorded. [replaceSyncCopies] is the month sync's writer and is just as
+/// narrow: it reaches only SYNC rows, of one collector, in one month.
+/// [purgeOlderThan] is dated, and nothing calls it yet.
 /// [deleteDiscarded] is the one way a recorded engagement goes: the collector
 /// discarded its queued upload, so the work never reaches the server.
 class CollectionEngagementDao {
@@ -300,6 +308,58 @@ class CollectionEngagementDao {
       );
       final batch = txn.batch();
       for (final r in records) {
+        batch.insert(table, r.toJson(),
+            conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+      await batch.commit(noResult: true);
+      return removed;
+    });
+  }
+
+  /// Swap one collector-month's SYNC rows for [records] in one transaction,
+  /// and return how many old copies went.
+  ///
+  /// Scoped three ways where [replaceServerCopies] is scoped by source alone:
+  /// to SYNC rows, to [collectorCode], and to [fromDay]..[toDay] — the month
+  /// sync only ever speaks for the one collector-month it fetched.
+  ///
+  /// A LOCAL row is never overwritten: the collector's own record of a visit
+  /// outranks the server's copy of it, and flipping its source would put it
+  /// out of [deleteDiscarded]'s reach. A SERVER scrape copy with the same
+  /// [CollectionEngagementRecord.localRef] is overwritten — as a SYNC row it
+  /// then survives the next download's [replaceServerCopies].
+  Future<int> replaceSyncCopies({
+    required String collectorCode,
+    required String fromDay,
+    required String toDay,
+    required List<CollectionEngagementRecord> records,
+  }) async {
+    return db.transaction((txn) async {
+      final localRows = await txn.query(
+        table,
+        columns: ['localRef'],
+        where: 'source = ? AND collectorCode = ? AND engagedOn BETWEEN ? AND ?',
+        whereArgs: [
+          CollectionEngagementRecord.sourceLocal,
+          collectorCode,
+          fromDay,
+          toDay,
+        ],
+      );
+      final localRefs = {for (final r in localRows) r['localRef'].toString()};
+      final removed = await txn.delete(
+        table,
+        where: 'source = ? AND collectorCode = ? AND engagedOn BETWEEN ? AND ?',
+        whereArgs: [
+          CollectionEngagementRecord.sourceSync,
+          collectorCode,
+          fromDay,
+          toDay,
+        ],
+      );
+      final batch = txn.batch();
+      for (final r in records) {
+        if (localRefs.contains(r.localRef)) continue;
         batch.insert(table, r.toJson(),
             conflictAlgorithm: ConflictAlgorithm.replace);
       }
