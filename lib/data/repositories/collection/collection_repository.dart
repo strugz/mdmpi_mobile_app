@@ -1251,6 +1251,36 @@ class CollectionRepository extends GetxController {
     return day;
   }
 
+  /// Merge one month of the server's team feed into the archive as SYNC rows.
+  ///
+  /// The calendar's month sync hands the mapped [records] here (every one
+  /// already [CollectionEngagementRecord.sourceSync]); this is the archive's
+  /// only writer for them, and it swaps exactly one collector-month. Returns
+  /// how many stale copies went.
+  Future<Result<int>> applyMonthSync({
+    required DateTime month,
+    required List<CollectionEngagementRecord> records,
+  }) async {
+    try {
+      final dao = await DatabaseHelper.instance.collectionEngagementDao;
+      final ym = '${month.year.toString().padLeft(4, '0')}-'
+          '${month.month.toString().padLeft(2, '0')}';
+      final removed = await dao.replaceSyncCopies(
+        collectorCode: collectorCode,
+        fromDay: '$ym-01',
+        toDay: '$ym-31',
+        records: records,
+      );
+      // Also when nothing was written: dropping stale copies is itself a
+      // change the calendar and the month's total must see.
+      if (records.isNotEmpty || removed > 0) ownEngagementVersion.value++;
+      return Result.success(removed);
+    } catch (e) {
+      logDebug('CollectionRepository.applyMonthSync error: $e');
+      return Result.failure('Could not save the synced month: $e');
+    }
+  }
+
   /// The signed-in collector's own engagements.
   ///
   /// Reports its failure, unlike [loadOfficeActivities] and friends which fall

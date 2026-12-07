@@ -5,6 +5,7 @@ import 'package:mdmpi_mobile_app/data/repositories/collection/voucher_invoice_re
 import 'package:mdmpi_mobile_app/features/collection/presentation/controllers/voucher_scan_controller.dart';
 import 'package:mdmpi_mobile_app/data/services/report_export_service.dart';
 import 'package:mdmpi_mobile_app/features/collection/presentation/controllers/collection_calendar_print_controller.dart';
+import 'package:mdmpi_mobile_app/features/collection/presentation/controllers/collection_calendar_sync_controller.dart';
 import 'package:mdmpi_mobile_app/features/collection/presentation/controllers/collection_reports_controller.dart';
 import 'package:mdmpi_mobile_app/features/logistics/controllers/upload_data_controller.dart';
 import 'package:get/get.dart';
@@ -466,6 +467,10 @@ class GeneralBindings extends Bindings {
     // through the export service above. Online only.
     Get.lazyPut(() => CollectionCalendarPrintRepository(), fenix: true);
     Get.lazyPut(() => CollectionCalendarPrintController(), fenix: true);
+    // Calendar → month sync: each month opened on the calendar is fetched
+    // from the team feed and merged into the archive, so the phone shows what
+    // the printed calendar shows. Online only; quiet offline.
+    Get.lazyPut(() => CollectionCalendarSyncController(), fenix: true);
 
     // Eager, not lazy: it must be alive to hear connectivity and lifecycle
     // events, otherwise nothing drains the proof outboxes automatically.
