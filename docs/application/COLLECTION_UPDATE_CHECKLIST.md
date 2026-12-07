@@ -408,6 +408,19 @@ Logistics changes, not on this work.
       button in the Home header's upper right (`theme_mode_toggle.dart`). The choice is kept
       on the phone (`collection.themeMode`) and beats the phone's setting; until the collector
       first taps it, Collection follows the phone. Logistics is unaffected.
+- [x] Calendar month sync (raised 2026-12-07, built, not yet committed). The printed
+      Collection Calendar had a collector's month while the phone's calendar showed
+      "Nothing recorded": the screen reads the local archive, whose backfill cannot recover
+      settled invoices, other-device work, or anything after the device watermark. Now
+      moving to a month fetches it from the team feed
+      (`/api4/Collection/team/engagements`) once per app session and merges it into the
+      archive as `SYNC` rows (`CollectionCalendarSyncController`,
+      `TeamEngagementArchiveMapper`, `CollectionEngagementDao.replaceSyncCopies`); a LOCAL
+      row is never overwritten, Download Bucket re-syncs the current month, and offline the
+      calendar keeps showing what it has. MDMPI.App's feed now carries the cheque fields and
+      a `Settled` flag on engagement rows — **needs the server deployed before the app
+      release** (older servers still work, minus cheque details and the Settled flag on
+      synced rows).
 
 ## SMS formats
 

@@ -659,6 +659,12 @@ Future<void> ensureCollectionTables(Database db) async {
   // so when collection data was deleted on the server, the archive went on
   // reporting it and "Collected this Month" stayed at a figure nothing could
   // explain. They are now refreshed with each download instead.
+  //
+  // 'SYNC' is a copy from the server's team feed, written by the calendar's
+  // month sync and replaced per collector-month. A separate value from
+  // 'SERVER' because the backfill rewrites every SERVER row on each download
+  // from whatever the bucket cache still holds — synced months would be wiped
+  // with them.
   await _addColumnIfMissing(
       db, 'a_tblCollectionEngagement', 'source', "TEXT NOT NULL DEFAULT 'LOCAL'");
   // settled is 1 on the collection that paid its invoice down to zero. The

@@ -22,6 +22,7 @@ class CalendarMonthHeader extends StatelessWidget {
     required this.onTitleTap,
     required this.onToday,
     required this.showToday,
+    this.syncing = false,
   });
 
   final DateTime month;
@@ -33,6 +34,11 @@ class CalendarMonthHeader extends StatelessWidget {
   /// Hidden when today is already the selected day; an action that does
   /// nothing is worse than no action.
   final bool showToday;
+
+  /// This month is being fetched from the server right now. A small spinner
+  /// beside the title, nothing blocking: the archive's own rows are already
+  /// on screen and stay usable.
+  final bool syncing;
 
   @override
   Widget build(BuildContext context) {
@@ -52,15 +58,34 @@ class CalendarMonthHeader extends StatelessWidget {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onTitleTap,
-              child: Text(
-                DateFormat('MMMM yyyy').format(month),
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: BCollectionColors.ink,
-                ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: Text(
+                      DateFormat('MMMM yyyy').format(month),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: BCollectionColors.ink,
+                      ),
+                    ),
+                  ),
+                  if (syncing)
+                    Padding(
+                      padding: const EdgeInsets.only(left: BSizes.xs),
+                      child: SizedBox(
+                        width: 12,
+                        height: 12,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 1.5,
+                          color: BCollectionColors.inkSecondary,
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
