@@ -60,6 +60,22 @@ class BWhatsNew {
   BWhatsNew._();
 
   static const List<WhatsNewGroup> groups = [
+    WhatsNewGroup(version: '1.1.129', items: [
+      WhatsNewItem(
+          area: 'Logistics',
+          icon: Iconsax.shield_tick,
+          title: 'Mistakes in a request can be corrected',
+          detail: 'Entered something wrong? An admin can now fix the '
+              'request, including its items, documents and photos. Tell '
+              'them the request number and what it should be.'),
+      WhatsNewItem(
+          area: 'Logistics',
+          icon: Iconsax.edit_2,
+          title: 'Admin panel, for admins only',
+          detail: 'Admins open it in Settings → Admin panel. Every '
+              'correction needs a reason and stays in the request\'s '
+              'history.'),
+    ]),
     WhatsNewGroup(version: '1.1.128', items: [
       WhatsNewItem(
           icon: Iconsax.info_circle,

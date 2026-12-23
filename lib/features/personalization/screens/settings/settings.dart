@@ -168,6 +168,7 @@ class _LogisticsSettings extends StatelessWidget {
         const SizedBox(height: BSizes.spaceBtwItems),
         const _ContactDirectoryTile(),
         const SizedBox(height: BSizes.spaceBtwItems),
+        const _AdminSection(),
         const BSectionHeading(title: 'Preferences', showActionButton: false),
         const SizedBox(height: BSizes.spaceBtwItems),
         BSettingsMenuTile(
@@ -239,6 +240,7 @@ class _CollectionSettings extends StatelessWidget {
         const _MyHeadTile(),
         const _ContactDirectoryTile(),
         const SizedBox(height: BSizes.spaceBtwItems),
+        const _AdminSection(),
         const BSectionHeading(title: 'Preferences', showActionButton: false),
         const SizedBox(height: BSizes.spaceBtwItems),
         BSettingsMenuTile(
@@ -268,6 +270,35 @@ class _CollectionSettings extends StatelessWidget {
         if (kDebugMode && GetPlatform.isAndroid) const TestSmsTile(),
       ],
     );
+  }
+}
+
+/// Settings → Admin, for any department, shown only when the user's Firestore
+/// `Admin` field is `true`. The server checks the flag again on every call.
+class _AdminSection extends StatelessWidget {
+  const _AdminSection();
+
+  @override
+  Widget build(BuildContext context) {
+    if (!Get.isRegistered<UserController>()) return const SizedBox.shrink();
+    final user = Get.find<UserController>().user;
+    return Obx(() {
+      if (!user.value.isAdmin) return const SizedBox.shrink();
+      return Column(
+        children: [
+          const BSectionHeading(title: 'Admin', showActionButton: false),
+          const SizedBox(height: BSizes.spaceBtwItems),
+          BSettingsMenuTile(
+            key: const ValueKey('settings-admin-tile'),
+            icon: Iconsax.shield_tick,
+            title: 'Admin panel',
+            subTitle: 'Look up and correct Logistics requests',
+            onTap: () => Get.toNamed(BRoutes.admin),
+          ),
+          const SizedBox(height: BSizes.spaceBtwItems),
+        ],
+      );
+    });
   }
 }
 

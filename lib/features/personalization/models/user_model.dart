@@ -22,6 +22,12 @@ class UserModel {
   String headKey;
   String headName;
 
+  /// Firestore `Admin`: only a boolean `true` opens the admin panel; `false`,
+  /// a missing field or any other value means no. Read-only here and never
+  /// written back ([toJson] / [toMapper] leave it out), so a profile save can't
+  /// set or clear it. It is set in the Firebase console only.
+  final bool isAdmin;
+
   /// Constructor for UserModel
   UserModel(
       {required this.id,
@@ -36,7 +42,8 @@ class UserModel {
       this.role = '',
       this.status = false,
       this.headKey = '',
-      this.headName = ''});
+      this.headName = '',
+      this.isAdmin = false});
 
   /// Helper function to get the full name.
   String get fullName => '$firstName $lastName';
@@ -98,12 +105,17 @@ class UserModel {
   }
 
   /// Convert model to JSON including [id] for local caching (e.g. GetStorage).
+  /// Unlike [toJson], this keeps `Admin` so the cached user matches Firestore.
   Map<String, dynamic> toLocalJson() {
     return {
       'id': id,
       ...toJson(),
+      'Admin': isAdmin,
     };
   }
+
+  /// Only a real boolean `true` counts.
+  static bool parseAdmin(Object? value) => value == true;
 
   /// Build a payload map suitable for updates or API payloads.
   /// Omits null values and empty strings to keep the payload small.
@@ -149,7 +161,8 @@ class UserModel {
           role: data['Role'] ?? '',
           status: false,
           headKey: data['HeadKey'] ?? '',
-          headName: data['HeadName'] ?? '');
+          headName: data['HeadName'] ?? '',
+          isAdmin: parseAdmin(data['Admin']));
     } else {
       return UserModel.empty();
     }
@@ -172,6 +185,7 @@ class UserModel {
       status: false,
       headKey: json['HeadKey'] ?? '',
       headName: json['HeadName'] ?? '',
+      isAdmin: parseAdmin(json['Admin']),
     );
   }
 }
