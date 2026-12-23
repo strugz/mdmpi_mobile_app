@@ -1,4 +1,7 @@
 import 'package:mdmpi_mobile_app/data/services/outbox/voucher_reread_service.dart';
+import 'package:mdmpi_mobile_app/data/repositories/admin/admin_logistics_repository.dart';
+import 'package:mdmpi_mobile_app/features/admin/controllers/admin_logistics_controller.dart';
+import 'package:mdmpi_mobile_app/features/admin/controllers/admin_request_rows_controller.dart';
 import 'package:mdmpi_mobile_app/data/services/gemini_document_service.dart';
 import 'package:mdmpi_mobile_app/features/logistics/services/acr_item_scan_service.dart';
 import 'package:mdmpi_mobile_app/data/repositories/collection/voucher_invoice_repository.dart';
@@ -471,6 +474,19 @@ class GeneralBindings extends Bindings {
     // from the team feed and merged into the archive, so the phone shows what
     // the printed calendar shows. Online only; quiet offline.
     Get.lazyPut(() => CollectionCalendarSyncController(), fenix: true);
+
+    // Admin panel (Settings → Admin, only for Users/{uid}.Admin == true):
+    // Logistics search, history and corrections on MDMPI.App (/api4).
+    // REST only, so outside the Firebase guard; the token is read lazily.
+    Get.lazyPut(() => AdminLogisticsRepository(), fenix: true);
+    Get.lazyPut(
+        () => AdminLogisticsController(
+            repository: Get.find<AdminLogisticsRepository>()),
+        fenix: true);
+    Get.lazyPut(
+        () => AdminRequestRowsController(
+            repository: Get.find<AdminLogisticsRepository>()),
+        fenix: true);
 
     // Eager, not lazy: it must be alive to hear connectivity and lifecycle
     // events, otherwise nothing drains the proof outboxes automatically.

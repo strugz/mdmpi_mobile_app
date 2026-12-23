@@ -22,6 +22,11 @@ import 'package:mdmpi_mobile_app/features/personalization/screens/settings/image
 import 'package:mdmpi_mobile_app/features/personalization/screens/settings/settings.dart';
 import 'package:mdmpi_mobile_app/features/personalization/screens/settings/signature_outbox_page.dart';
 import 'package:mdmpi_mobile_app/features/personalization/screens/settings/upload_data_page.dart';
+import 'package:mdmpi_mobile_app/features/admin/helpers/admin_access.dart';
+import 'package:mdmpi_mobile_app/features/admin/screens/admin_home_screen.dart';
+import 'package:mdmpi_mobile_app/features/admin/screens/admin_request_detail_screen.dart';
+import 'package:mdmpi_mobile_app/features/admin/screens/admin_request_history_screen.dart';
+import 'package:mdmpi_mobile_app/features/admin/screens/admin_request_rows_screen.dart';
 
 import '../../../features/logistics/screens/request.dart';
 import '../../../features/logistics/screens/data_test/local_storage_data_viewer.dart';
@@ -86,6 +91,22 @@ class AppRoutes {
         return BackLoadTransactionPage(requestModel: model);
       },
     ),
+    GetPage(
+        name: BRoutes.admin,
+        page: () => const AdminHomeScreen(),
+        middlewares: [AdminRouteGuard()]),
+    GetPage(
+        name: BRoutes.adminRequest,
+        page: () => AdminRequestDetailScreen(ref: Get.arguments as AdminRequestRef),
+        middlewares: [AdminRouteGuard()]),
+    GetPage(
+        name: BRoutes.adminRequestHistory,
+        page: () => AdminRequestHistoryScreen(ref: Get.arguments as AdminRequestRef),
+        middlewares: [AdminRouteGuard()]),
+    GetPage(
+        name: BRoutes.adminRequestRows,
+        page: () => AdminRequestRowsScreen(ref: Get.arguments as AdminRequestRef),
+        middlewares: [AdminRouteGuard()]),
     GetPage(name: BRoutes.totalCollected, page: () => const MonthlySummaryScreen(type: 'Collection')),
     GetPage(name: BRoutes.collectionUploadOutbox, page: () => const CollectionUploadOutboxScreen()),
     GetPage(name: BRoutes.collectionSmsOutbox, page: () => const CollectionSmsOutboxScreen()),

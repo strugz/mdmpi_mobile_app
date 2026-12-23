@@ -71,4 +71,10 @@ class BRoutes{
   static const quoteOfTheDay = '/quote-of-the-day';
   // Back load routes
   static const backLoad = '/back-load';
+  // Admin panel (Settings → Admin; Users/{uid}.Admin == true). The request
+  // routes take an AdminRequestRef argument.
+  static const admin = '/admin';
+  static const adminRequest = '/admin/request';
+  static const adminRequestHistory = '/admin/request/history';
+  static const adminRequestRows = '/admin/request/rows';
 }
