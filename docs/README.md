@@ -57,6 +57,7 @@ docs/
 | Module | Domain | Status | Link |
 |---|---|---|---|
 | Post-Demo Revisions TO DO | Logistics / Cross-module | Open: 24, 28 (one-scan, planned) | [POST_DEMO_REVISIONS_TODO.md](POST_DEMO_REVISIONS_TODO.md) |
+| Logistics admin panel | Logistics (mobile + MDMPI.App) | L0–L4 built 2026-12-23 (search, history, field and time corrections, step back, undo cancel, items, references, photos; not released) | [application/LOGISTICS_ADMIN_PANEL_PLAN.md](application/LOGISTICS_ADMIN_PANEL_PLAN.md) |
 | Standard Delivery one-scan fill plan | Logistics (mobile) | Built 2026-10-15 (OCR only; scan from Home; device checks pending) | [application/LOGISTICS_ONE_SCAN_DELIVERY_PLAN.md](application/LOGISTICS_ONE_SCAN_DELIVERY_PLAN.md) |
 | Air / Sea / Land items plan | Logistics (mobile) | Built 2026-10-15 (app only, no backend change; device QA pending) | [application/LOGISTICS_AIR_SEA_ITEMS_PLAN.md](application/LOGISTICS_AIR_SEA_ITEMS_PLAN.md) |
 | Daily unfinished-requests reminder | Logistics (mobile) | Built 2026-10-21 (8 AM + first open of the day, plus list); device check open | [application/UNFINISHED_REQUESTS_REMINDER_PLAN.md](application/UNFINISHED_REQUESTS_REMINDER_PLAN.md) |
