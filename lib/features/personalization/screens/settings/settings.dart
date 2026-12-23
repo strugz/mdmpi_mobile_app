@@ -292,7 +292,7 @@ class _AdminSection extends StatelessWidget {
             key: const ValueKey('settings-admin-tile'),
             icon: Iconsax.shield_tick,
             title: 'Admin panel',
-            subTitle: 'Look up Logistics requests and their history',
+            subTitle: 'Look up and correct Logistics requests',
             onTap: () => Get.toNamed(BRoutes.admin),
           ),
           const SizedBox(height: BSizes.spaceBtwItems),
